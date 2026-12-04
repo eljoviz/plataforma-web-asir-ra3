@@ -35,6 +35,28 @@ sudo ./verificar_todo.sh
 
 ---
 
+## Índice Completo de Guías Detalladas por Apartado (`docs/`)
+
+Para no sobrecargar esta portada, toda la documentación técnica paso a paso, los comandos completos, las respuestas razonadas y las **17 capturas reales de evidencia** están organizadas por apartados en la carpeta [`docs/`](./docs/):
+
+| Apartado | Guía Detallada | Contenido Principal |
+| :--- | :--- | :--- |
+| **00** | [**Guía para Principiantes**](./docs/00-guia-principiantes.md) | Qué es cada servicio en lenguaje sencillo, prerrequisitos de VM, instalación en 1 clic e importación de CA en Chrome/Firefox. |
+| **T1** | [**T1 · Anatomía de HTTP (Criterio a)**](./docs/01-T1-anatomia-http.md) | Los 6 comandos `curl`, análisis paquete a paquete en Wireshark (Keep-Alive), códigos `304`/`401`/`403`/`502`/`504`, SNI, HTTP/3 y tabla Apache vs Nginx. |
+| **T2** | [**T2 · Apache, Nginx, Sitios Virtuales y URLs (b, c, d)**](./docs/02-T2-apache-nginx-vhosts.md) | Versiones, MPM `event`, `ServerTokens`/`server_tokens`, `nginx -t` antes de `reload`, `web1`/`web2`/`panel:8080`, `return 444`, ejercicio de `location` (A–F), módulos, `Alias`, `301`, `last` vs `break` y trampa de `add_header`. |
+| **T3** | [**T3 · Autenticación y Control de Acceso (Criterio e)**](./docs/03-T3-autenticacion-acceso.md) | `/privado` (Basic bcrypt), `/digest` + fallo de *realm*, `/lan`, `/mixto` (`RequireAll`/`RequireAny`), `/grupo`, `.htaccess`, Nginx `satisfy any`/`all`, Wireshark Basic Auth + `base64 -d` y códigos `401`/`403`. |
+| **T4** | [**T4 · CA Propia, SNI y HTTPS Endurecido (f, g)**](./docs/04-T4-ca-propia-https.md) | Creación de `ASIR Root CA`, CSR y firma con SAN (397 días), confianza en sistema/navegador, SNI, política **CCN-CERT BP/07**, pruebas `-tls1_1`/`-tls1_3` y Wireshark HTTPS (`Authorization` cifrado vs SNI). |
+| **T5** | [**T5 · Proxy Inverso, Balanceo y Rendimiento (g, h)**](./docs/05-T5-proxy-balanceo-rendimiento.md) | Proxy `/legado/` + `mod_remoteip`, balanceador Nginx `upstream` (justificado frente a HAProxy), *Round-Robin* y *Failover*, `stub_status` bajo carga, `check_web.sh` + Cron, benchmarks `ab` y gráficos con/sin Varnish. |
+| **T6** | [**T6 · Logs, GoAccess y Protección `429` (Criterio i)**](./docs/06-T6-logs-goaccess-seguridad.md) | `log_format tiempos`, análisis con `awk`/`sort`/`uniq`, informe GoAccess protegido con Basic Auth, diagnóstico de incidencias y regla anti-escaneo `limit_req` (`429`). |
+| **AWS** | [**07 · Arquitectura AWS, Varnish y DNS Failover**](./docs/07-arquitectura-aws-failover.md) | Topología de 2 instancias EC2, Varnish Cache 7.7 (*Grace Mode* 1h), web NexusAI, firewall `nftables` Zero-Trust y demonio centinela `dns-failover.service` con No-IP. |
+| **OPS** | [**08 · Manual de Operación, Mantenimiento y Troubleshooting**](./docs/08-operacion-y-troubleshooting.md) | `reload` vs `restart`, rotación de logs (`logrotate`), renovación de certificados, copias de seguridad, runbook de fallos y guías para usuarios y administradores. |
+
+### Documentos Ejecutivos en PDF (`entregables/`)
+- 📄 [**Entrega Formal T7 — Documento de Servicio RA3 (PDF)**](./entregables/Entrega_T7_Documento_Servicio_RA3_Jose_Vizuete.pdf)
+- 📄 [**Informe Técnico y Ejecutivo: Alta Disponibilidad con Varnish y Failover (PDF)**](./entregables/Informe_Alta_Disponibilidad_Varnish_Apache.pdf)
+
+---
+
 ## 1. Objetivo y Alcance del Servicio
 
 Este documento técnico describe el diseño, despliegue reproducible, configuración justificada, operación y resolución de incidencias de la **plataforma web `asir.lan` / `eljoviz.servepics.com`**, abarcando desde la infraestructura distribuida en AWS EC2 hasta la automatización en máquina local.
@@ -133,6 +155,8 @@ Todos los ficheros reales exportados de la infraestructura están almacenados en
   - `ServerTokens Prod` y `ServerSignature Off` para exponer únicamente `Server: Apache`.
   - `Options -Indexes`: Deshabilita el listado automático de directorios sin `index.html`.
   - Módulos activos: `ssl`, `headers`, `rewrite`, `auth_digest`, `authz_groupfile`, `status`; desactivado `autoindex`.
+- **Alta Disponibilidad DNS Failover y Firewall Backend ([`configs/failover/`](./configs/failover/), [`configs/nftables-backend.rules`](./configs/nftables-backend.rules)):**
+  - Demonio centinela [`dns-failover.sh`](./configs/failover/dns-failover.sh) + unidad [`dns-failover.service`](./configs/failover/dns-failover.service) + plantilla [`failover.conf.example`](./configs/failover/failover.conf.example) que vigilan el Frontend cada 5s y conmutan automáticamente el DNS de No-IP y las reglas de `nftables` en caso de caída.
 
 ---
 
