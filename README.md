@@ -165,7 +165,7 @@ Cada prueba incluye comando, resultado real observado y su interpretación:
 | Prueba | Comando | Salida Real Observada | Interpretación |
 | :--- | :--- | :--- | :--- |
 | **HTTP/2 + Varnish HIT** | `curl -I https://eljoviz.servepics.com/` | `HTTP/2 200`, `server: nginx`, `x-cache: HIT (desde Varnish)` | Nginx negocia HTTP/2 seguro y Varnish entrega la página desde memoria RAM. |
-| **If-Modified-Since** | `curl -v https://eljoviz.servepics.com/ -H 'If-Modified-Since: Tue, 10 Nov 2026 13:00:00 GMT'` | `HTTP/2 304` (sin cuerpo) | El servidor confirma que el recurso no cambió y ahorra ancho de banda sin reenviar el HTML. |
+| **If-Modified-Since** | `curl -v https://eljoviz.servepics.com/ -H 'If-Modified-Since: Fri, 04 Dec 2026 10:00:00 GMT'` | `HTTP/2 304` (sin cuerpo) | El servidor confirma que el recurso no cambió y ahorra ancho de banda sin reenviar el HTML. |
 | **Catch-all `444`** | `curl -v -H "Host: x.asir.lan" http://3.94.212.42/` | `curl: (52) Empty reply from server` | Nginx cierra la conexión TCP al instante ante dominios no configurados. |
 | **SNI en mismo `:443`** | `openssl s_client -connect 172.31.23.225:443 -servername web2.asir.lan </dev/null` | `subject=CN=web2.asir.lan`, `issuer=CN=ASIR Root CA` | El servidor entrega el certificado correcto según el nombre enviado en el SNI del *ClientHello*. |
 | **Bloqueo TLS 1.1** | `openssl s_client -connect 3.94.212.42:443 -servername intranet.asir.lan -tls1_1 </dev/null` | `error:0A0000BF:SSL routines:tls_setup_handshake:no protocols available` | El servidor rechaza protocolos obsoletos e inseguros. |
@@ -176,6 +176,41 @@ Cada prueba incluye comando, resultado real observado y su interpretación:
 | **Script vigilancia** | `sudo /usr/local/bin/check_web.sh` | `[OK] ... HTTP 200 \| Tiempo: 0.031599s`, exit `0` | Comprueba automáticamente disponibilidad y latencia; devuelve exit ≠ 0 ante caídas. |
 | **GoAccess protegido** | `curl -I http://intranet.asir.lan/stats/` y luego `-u ana:asir1234` | `401 Unauthorized` ➔ `200 OK (<title>Server Statistics</title>)` | El panel de estadísticas solo es accesible previa autenticación Basic. |
 | **Anti-escaneo `429`** | Bucle de 6 peticiones rápidas a `http://intranet.asir.lan/wp-login.php` | Peticiones 1–2: `404` · Peticiones 3–6: **`429`** | `limit_req` frena automáticamente ráfagas de bots y escáneres de rutas. |
+
+### Tabla de Pruebas de Autenticación Combinada en Nginx (T3.3 — `satisfy any` vs `satisfy all`)
+
+| Modo | Origen | Sin credenciales | Con credenciales (`ana`) |
+| :--- | :--- | :---: | :---: |
+| **`satisfy any`** *(IP o usuario)* | IP permitida (`127.0.0.1`) | **`200 OK`** | **`200 OK`** |
+| **`satisfy any`** *(IP o usuario)* | IP externa (`pc215`) | **`401 Unauthorized`** | **`200 OK`** |
+| **`satisfy all`** *(IP y usuario)* | IP permitida (`127.0.0.1`) | **`401 Unauthorized`** | **`200 OK`** |
+| **`satisfy all`** *(IP y usuario)* | IP externa (`pc215`) | **`403 Forbidden`** | **`403 Forbidden`** |
+
+### Tabla Comparativa de Rendimiento con ApacheBench (T5.7 — Media de 3 repeticiones, `ab -n 200 -c 20`)
+
+| Prueba | Destino | Media RPS | Latencia media | p95 (ms) | Fallos |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **P1** | Apache vía proxy `/legado/` (HTTP sin `-k`) | 55.61 req/s | 361.41 ms | 467.3 ms | 0 |
+| **P2** | Estático en Nginx `/docs/` (HTTP sin `-k`) | 66.95 req/s | 298.91 ms | 321.3 ms | 0 |
+| **P3** | P1 con Keep-Alive (`-k`) | **102.58 req/s** | **200.90 ms** | **296.0 ms** | 0 |
+| **P4** | Nginx + Varnish (HTTPS sin `-k`) | 36.32 req/s | 554.15 ms | 729.0 ms | 0 |
+| **P5** | Balanceador `www.asir.lan` (HTTPS `-k -l`) | 86.33 req/s | 233.48 ms | 618.3 ms | 0 |
+| **P6** | Nginx + Varnish (HTTPS `-k`) | **97.78 req/s** | **204.59 ms** | **493.3 ms** | 0 |
+
+### Galería de Evidencias y Capturas Reales
+
+- **Web Pública NexusAI en producción (`https://eljoviz.servepics.com/`):**
+  ![Web NexusAI](img/captura_web_nexusai.png)
+- **Panel de Estadísticas GoAccess (`http://intranet.asir.lan/stats/`):**
+  ![GoAccess Panel](img/captura_goaccess_panel.png)
+- **Resumen T1.1 (HTTP/2, `404`, `304`, `OPTIONS`):**
+  ![T1 Resumen](img/captura_t1_curl_resumen.png)
+- **T3.3 (`satisfy any` vs `satisfy all` en Nginx):**
+  ![T3.3 satisfy](img/captura_t3_satisfy_any_all.png)
+- **T5.1 (Proxy Inverso `/legado/` hacia Apache):**
+  ![T5.1 Proxy Legado](img/captura_t5_proxy_legado.png)
+- **T5.7 (Resultados `ab` 3 repeticiones + `Age` / `X-Varnish`):**
+  ![T5.7 Benchmarks ab](img/captura_t5_ab_resultados.png)
 
 ---
 
