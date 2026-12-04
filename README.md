@@ -197,6 +197,22 @@ Cada prueba incluye comando, resultado real observado y su interpretación:
 | **P5** | Balanceador `www.asir.lan` (HTTPS `-k -l`) | 86.33 req/s | 233.48 ms | 618.3 ms | 0 |
 | **P6** | Nginx + Varnish (HTTPS `-k`) | **97.78 req/s** | **204.59 ms** | **493.3 ms** | 0 |
 
+![Comparativa T5.7 ab](img/grafico3_comparativa_t5_ab.png)
+
+### Pruebas de Estrés Extremo: Con Varnish Cache vs Sin Varnish (5.000 peticiones · 800–1.000 concurrentes)
+
+| Métrica Medida | Apache Monolítico Directo (Sin Varnish) | Nginx + Varnish Cache (RAM) | Mejora |
+| :--- | :---: | :---: | :---: |
+| **Rendimiento (RPS)** | 573.71 req/s | **1,281.85 req/s** | **+123.4% más rápido** |
+| **Tiempo Total (5.000 reqs)** | 8.715 s | **3.901 s** | **-55.2% tiempo** |
+| **Peticiones Fallidas** | **223 fallos** (saturación de hilos) | **0 fallos (100% éxito)** | **100% fiabilidad** |
+| **Latencia Máxima (Peor caso)** | 8,476 ms | **3,677 ms** | **-56.6% espera** |
+
+- **Gráfico 1 — Rendimiento y Velocidad (Throughput & Tiempo Total):**
+  ![Rendimiento Con/Sin Varnish](img/grafico1_rendimiento.png)
+- **Gráfico 2 — Estabilidad y Tolerancia a Fallos (Errores & Latencia Máxima):**
+  ![Estabilidad Con/Sin Varnish](img/grafico2_estabilidad.png)
+
 ### Galería de Evidencias y Capturas Reales
 
 - **Web Pública NexusAI en producción (`https://eljoviz.servepics.com/`):**
