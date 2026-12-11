@@ -1,0 +1,73 @@
+name: CI - Validación de Scripts, Configs y Documentación
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  validate:
+    name: Validar scripts, enlaces y seguridad
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Verificar sintaxis Bash (bash -n)
+        run: |
+          mapfile -t scripts < <(find . -type f -name '*.sh' -not -path './.git/*')
+          for f in "${scripts[@]}"; do
+            echo "Comprobando sintaxis de $f..."
+            bash -n "$f"
+          done
+
+      - name: Analizar scripts con ShellCheck (errores críticos)
+        run: |
+          mapfile -t scripts < <(find . -type f -name '*.sh' -not -path './.git/*')
+          shellcheck -S error "${scripts[@]}"
+
+      - name: Verificar enlaces e imágenes internas en Markdown
+        run: |
+          python3 - <<'EOF'
+          import pathlib, re, sys
+
+          root = pathlib.Path(".").resolve()
+          md_files = list(root.glob("*.md"))
+          if (root / "docs").exists():
+              md_files += list((root / "docs").glob("*.md"))
+
+          missing = []
+          for md in md_files:
+              text = md.read_text(encoding="utf-8", errors="ignore")
+              for m in re.finditer(r"!?\[[^\]]*\]\(([^)]+)\)", text):
+                  target = m.group(1).strip()
+                  if target.startswith(("http://", "https://", "mailto:", "#")):
+                      continue
+                  target = target.split("#", 1)[0].split("?", 1)[0]
+                  if not target:
+                      continue
+                  if not (md.parent / target).resolve().exists():
+                      missing.append(f"{md.relative_to(root)} -> {target}")
+
+          if missing:
+              print("Enlaces rotos detectados:")
+              for item in missing:
+                  print(" -", item)
+              sys.exit(1)
+          print(f"OK: {len(md_files)} archivos Markdown verificados sin enlaces rotos.")
+          EOF
+
+      - name: Comprobar ausencia de claves privadas o secretos (.pem/.key)
+        run: |
+          if find . -type f \( -name '*.pem' -o -name '*.key' \) -not -path './.git/*' | grep -q .; then
+            echo "ERROR: Se han encontrado archivos .pem o .key en el repositorio."
+            exit 1
+          fi
+          if grep -rnE "BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY" --exclude-dir=.git .; then
+            echo "ERROR: Se ha detectado una clave privada en texto plano."
+            exit 1
+          fi
+          echo "OK: No se detectaron claves privadas ni archivos sensibles."
